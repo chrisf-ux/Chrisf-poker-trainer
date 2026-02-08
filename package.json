@@ -1,0 +1,13 @@
+{
+  "name": "poker-trainer",
+  "version": "1.0.0",
+  "description": "Interactive Texas Hold'em poker training app with GTO strategy feedback",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test src/**/*.test.js"
+  },
+  "type": "module",
+  "keywords": ["poker", "training", "gto", "texas-holdem"],
+  "license": "MIT"
+}
