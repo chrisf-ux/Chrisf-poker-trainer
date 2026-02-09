@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poker Trainer — Texas Hold'em GTO Training</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .header {
+    text-align: center;
+    padding: 24px 16px 12px;
+    width: 100%;
+    background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+    border-bottom: 1px solid #30363d;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .header h1 .red { color: #e5534b; }
+  .header h1 .white { color: #e6edf3; }
+  .header p { color: #8b949e; margin-top: 4px; font-size: 14px; }
+
+  .stats-bar {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    padding: 10px 16px;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    width: 100%;
+    font-size: 14px;
+  }
+  .stat { text-align: center; }
+  .stat-value { font-size: 20px; font-weight: 700; color: #58a6ff; }
+  .stat-label { color: #8b949e; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+
+  .main { width: 100%; max-width: 680px; padding: 20px 16px; flex: 1; }
+
+  /* Card display */
+  .card {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 72px;
+    background: #fff;
+    color: #1a1a2e;
+    border-radius: 8px;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0 3px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    position: relative;
+  }
+  .card.red { color: #e5534b; }
+  .card.black { color: #1a1a2e; }
+  .card.hidden {
+    background: linear-gradient(135deg, #1f6feb 0%, #388bfd 100%);
+    color: transparent;
+  }
+  .card.hidden::after {
+    content: '?';
+    color: rgba(255,255,255,0.3);
+    font-size: 28px;
+  }
+
+  .cards-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin: 8px 0;
+    flex-wrap: wrap;
+  }
+
+  /* Scenario panel */
+  .scenario-panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .scenario-panel h2 {
+    font-size: 16px;
+    color: #58a6ff;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+  }
+  .info-item { display: flex; justify-content: space-between; }
+  .info-label { color: #8b949e; }
+  .info-value { font-weight: 600; }
+
+  .section-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #8b949e;
+    margin: 16px 0 6px;
+  }
+
+  .action-description {
+    background: #1c2129;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 12px 0;
+    font-size: 15px;
+  }
+  .action-description .label { color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+  .pot-odds-box {
+    background: #1c2129;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 8px 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+
+  /* Action buttons */
+  .actions-panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .actions-panel h2 {
+    font-size: 16px;
+    color: #58a6ff;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .action-btn {
+    flex: 1;
+    min-width: 80px;
+    padding: 14px 12px;
+    border: 2px solid #30363d;
+    border-radius: 10px;
+    background: #1c2129;
+    color: #e6edf3;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .action-btn:hover { border-color: #58a6ff; background: #1f2937; }
+  .action-btn.selected { border-color: #58a6ff; background: #1f6feb; color: #fff; }
+  .action-btn.fold-btn:hover, .action-btn.fold-btn.selected { border-color: #e5534b; background: #e5534b; }
+  .action-btn.call-btn:hover, .action-btn.call-btn.selected { border-color: #57ab5a; background: #57ab5a; }
+  .action-btn.raise-btn:hover, .action-btn.raise-btn.selected { border-color: #d29922; background: #d29922; }
+  .action-btn.check-btn:hover, .action-btn.check-btn.selected { border-color: #58a6ff; background: #58a6ff; }
+  .action-btn.allin-btn:hover, .action-btn.allin-btn.selected { border-color: #bc4c00; background: #bc4c00; }
+
+  .reasoning-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    background: #1c2129;
+    color: #e6edf3;
+    font-size: 15px;
+    font-family: inherit;
+    resize: none;
+    min-height: 60px;
+  }
+  .reasoning-input::placeholder { color: #484f58; }
+  .reasoning-input:focus { outline: none; border-color: #58a6ff; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 16px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1f6feb 0%, #388bfd 100%);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: opacity 0.15s;
+  }
+  .submit-btn:hover { opacity: 0.9; }
+  .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Feedback panel */
+  .feedback-panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .feedback-panel.visible { display: block; }
+
+  .result-banner {
+    text-align: center;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .result-banner.correct { background: #1a3a2a; border: 1px solid #57ab5a; color: #57ab5a; }
+  .result-banner.incorrect { background: #3a1a1a; border: 1px solid #e5534b; color: #e5534b; }
+
+  .feedback-section {
+    margin-bottom: 16px;
+  }
+  .feedback-section h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #58a6ff;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #21262d;
+  }
+  .feedback-section p, .feedback-section li {
+    color: #c9d1d9;
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .feedback-section ul { list-style: none; padding: 0; }
+  .feedback-section li::before { content: '• '; color: #58a6ff; }
+
+  .gto-action-display {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1c2129;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+  }
+  .gto-action-display .label { color: #8b949e; font-size: 13px; }
+  .gto-action-display .value { font-size: 18px; font-weight: 700; text-transform: uppercase; }
+
+  .next-btn {
+    width: 100%;
+    padding: 16px;
+    margin-top: 8px;
+    border: 2px solid #30363d;
+    border-radius: 10px;
+    background: #161b22;
+    color: #e6edf3;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+  .next-btn:hover { border-color: #58a6ff; background: #1f2937; }
+
+  .confidence-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .confidence-badge.very-high { background: #1a3a2a; color: #57ab5a; }
+  .confidence-badge.high { background: #1a3a2a; color: #57ab5a; }
+  .confidence-badge.medium { background: #3a2a1a; color: #d29922; }
+  .confidence-badge.low { background: #3a1a1a; color: #e5534b; }
+
+  /* Welcome screen */
+  .welcome {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .welcome h2 { font-size: 22px; margin-bottom: 16px; }
+  .welcome p { color: #8b949e; line-height: 1.7; margin-bottom: 8px; }
+  .welcome .start-btn {
+    margin-top: 24px;
+    padding: 18px 48px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #1f6feb 0%, #388bfd 100%);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .welcome .start-btn:hover { transform: scale(1.03); opacity: 0.95; }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .info-grid { grid-template-columns: 1fr; }
+    .card { width: 44px; height: 62px; font-size: 17px; }
+    .action-btn { min-width: 60px; padding: 12px 8px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span class="white">♠ ♥</span> <span class="white">POKER TRAINER</span> <span class="red">♦ ♣</span></h1>
+  <p>Texas Hold'em GTO Training</p>
+</div>
+
+<div class="stats-bar" id="statsBar">
+  <div class="stat">
+    <div class="stat-value" id="statHands">0</div>
+    <div class="stat-label">Hands</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value" id="statCorrect">0</div>
+    <div class="stat-label">Correct</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value" id="statAccuracy">0%</div>
+    <div class="stat-label">Accuracy</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value" id="statStreak">0</div>
+    <div class="stat-label">Streak</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Welcome screen -->
+  <div id="welcomeScreen" class="welcome">
+    <h2>Practice Your Poker Decisions</h2>
+    <p>You'll be dealt a random poker scenario.</p>
+    <p>Pick your action — fold, call, raise, check, or all-in.</p>
+    <p>Explain your reasoning to get detailed coaching.</p>
+    <p>Get instant GTO feedback on every hand.</p>
+    <button class="start-btn" onclick="startGame()">Deal Me In</button>
+  </div>
+
+  <!-- Scenario display -->
+  <div id="gameScreen" class="hidden">
+
+    <div class="scenario-panel" id="scenarioPanel">
+      <h2 id="streetLabel">Preflop</h2>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-label">Position</span>
+          <span class="info-value" id="positionValue">—</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Table</span>
+          <span class="info-value" id="tableValue">—</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Stack</span>
+          <span class="info-value" id="stackValue">—</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">Pot</span>
+          <span class="info-value" id="potValue">—</span>
+        </div>
+      </div>
+
+      <div class="section-label">Your Hand</div>
+      <div class="cards-row" id="holeCards"></div>
+
+      <div id="boardSection">
+        <div class="section-label">Board</div>
+        <div class="cards-row" id="boardCards"></div>
+      </div>
+
+      <div class="action-description">
+        <div class="label">Situation</div>
+        <div id="actionDescription">—</div>
+      </div>
+
+      <div id="potOddsSection" class="pot-odds-box" style="display:none;">
+        <span>Bet to call: <strong id="betToCall">—</strong></span>
+        <span>Pot odds: <strong id="potOddsValue">—</strong></span>
+      </div>
+    </div>
+
+    <!-- Action input -->
+    <div class="actions-panel" id="actionsPanel">
+      <h2>Your Decision</h2>
+      <div class="action-buttons" id="actionButtons">
+        <button class="action-btn fold-btn" data-action="fold" onclick="selectAction(this)">Fold</button>
+        <button class="action-btn call-btn" data-action="call" onclick="selectAction(this)">Call</button>
+        <button class="action-btn raise-btn" data-action="raise" onclick="selectAction(this)">Raise</button>
+        <button class="action-btn check-btn" data-action="check" onclick="selectAction(this)">Check</button>
+        <button class="action-btn allin-btn" data-action="all-in" onclick="selectAction(this)">All-In</button>
+      </div>
+      <textarea class="reasoning-input" id="reasoningInput" placeholder="Explain your reasoning... (optional but recommended for better feedback)"></textarea>
+      <button class="submit-btn" id="submitBtn" onclick="submitAnswer()" disabled>Submit Answer</button>
+    </div>
+
+    <!-- Feedback display -->
+    <div class="feedback-panel" id="feedbackPanel">
+      <div class="result-banner" id="resultBanner"></div>
+
+      <div class="gto-action-display">
+        <div>
+          <div class="label">GTO Optimal Play</div>
+          <div class="value" id="gtoActionValue">—</div>
+        </div>
+        <div>
+          <div class="label">Your Play</div>
+          <div class="value" id="yourActionValue">—</div>
+        </div>
+        <div id="confidenceContainer">
+          <div class="label">Confidence</div>
+          <span class="confidence-badge" id="confidenceBadge">—</span>
+        </div>
+      </div>
+
+      <div class="feedback-section">
+        <h3>GTO Reasoning</h3>
+        <p id="gtoReasoning">—</p>
+      </div>
+
+      <div class="feedback-section">
+        <h3>Feedback on Your Play</h3>
+        <p id="critiqueFeedback">—</p>
+      </div>
+
+      <div class="feedback-section">
+        <h3>Key Concepts</h3>
+        <ul id="keyConcepts"></ul>
+      </div>
+
+      <button class="next-btn" onclick="nextHand()">Next Hand →</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CARDS MODULE
+// ============================================================
+
+const SUITS = ['♠', '♥', '♦', '♣'];
+const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+const RANK_VALUES = {
+  '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8,
+  '9': 9, 'T': 10, 'J': 11, 'Q': 12, 'K': 13, 'A': 14
+};
+const RANK_DISPLAY = {
+  '2':'2','3':'3','4':'4','5':'5','6':'6','7':'7','8':'8',
+  '9':'9','T':'10','J':'J','Q':'Q','K':'K','A':'A'
+};
+
+function createCard(rank, suit) {
+  return { rank, suit, value: RANK_VALUES[rank] };
+}
+
+function cardToString(card) { return `${card.rank}${card.suit}`; }
+function handToString(cards) { return cards.map(cardToString).join(' '); }
+
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const rank of RANKS) deck.push(createCard(rank, suit));
+  }
+  return deck;
+}
+
+function shuffleDeck(deck) {
+  const s = [...deck];
+  for (let i = s.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [s[i], s[j]] = [s[j], s[i]];
+  }
+  return s;
+}
+
+function classifyHoleCards(cards) {
+  const [c1, c2] = cards;
+  const high = c1.value >= c2.value ? c1 : c2;
+  const low = c1.value >= c2.value ? c2 : c1;
+  if (high.rank === low.rank) return `${high.rank}${low.rank}`;
+  const suited = high.suit === low.suit ? 's' : 'o';
+  return `${high.rank}${low.rank}${suited}`;
+}
+
+function isPocketPair(cards) { return cards[0].rank === cards[1].rank; }
+function isSuited(cards) { return cards[0].suit === cards[1].suit; }
+function highCardValue(cards) { return Math.max(cards[0].value, cards[1].value); }
+
+// ============================================================
+// EVALUATOR MODULE
+// ============================================================
+
+const HAND_RANKS = {
+  HIGH_CARD: 0, PAIR: 1, TWO_PAIR: 2, THREE_OF_A_KIND: 3,
+  STRAIGHT: 4, FLUSH: 5, FULL_HOUSE: 6, FOUR_OF_A_KIND: 7,
+  STRAIGHT_FLUSH: 8, ROYAL_FLUSH: 9,
+};
+
+function evaluateHand(cards) {
+  if (cards.length < 5) return evaluatePartialHand(cards);
+  const combos = getCombinations(cards, 5);
+  let best = null;
+  for (const combo of combos) {
+    const result = evaluate5Cards(combo);
+    if (!best || compareEvaluations(result, best) > 0) best = result;
+  }
+  return best;
+}
+
+function evaluatePartialHand(cards) {
+  const values = cards.map(c => c.value).sort((a, b) => b - a);
+  const groups = groupByValue(cards);
+  const maxGroup = Math.max(...Object.values(groups).map(g => g.length));
+  if (maxGroup >= 2) {
+    if (maxGroup === 4) return { rank: HAND_RANKS.FOUR_OF_A_KIND, name: 'Four of a Kind', values };
+    if (maxGroup === 3) return { rank: HAND_RANKS.THREE_OF_A_KIND, name: 'Three of a Kind', values };
+    const pairs = Object.values(groups).filter(g => g.length === 2).length;
+    if (pairs >= 2) return { rank: HAND_RANKS.TWO_PAIR, name: 'Two Pair', values };
+    return { rank: HAND_RANKS.PAIR, name: 'Pair', values };
+  }
+  return { rank: HAND_RANKS.HIGH_CARD, name: 'High Card', values };
+}
+
+function evaluate5Cards(cards) {
+  const values = cards.map(c => c.value).sort((a, b) => b - a);
+  const suits = cards.map(c => c.suit);
+  const isFlush = suits.every(s => s === suits[0]);
+  const isStraight = checkStraight(values);
+  const groups = groupByValue(cards);
+  if (isFlush && isStraight) {
+    if (values[0] === 14 && values[1] === 13) return { rank: HAND_RANKS.ROYAL_FLUSH, name: 'Royal Flush', values };
+    return { rank: HAND_RANKS.STRAIGHT_FLUSH, name: 'Straight Flush', values: straightValues(values) };
+  }
+  const groupSizes = Object.values(groups).map(g => g.length).sort((a, b) => b - a);
+  if (groupSizes[0] === 4) {
+    const quadVal = Number(Object.keys(groups).find(k => groups[k].length === 4));
+    const kicker = values.find(v => v !== quadVal);
+    return { rank: HAND_RANKS.FOUR_OF_A_KIND, name: 'Four of a Kind', values: [quadVal, kicker] };
+  }
+  if (groupSizes[0] === 3 && groupSizes[1] === 2) {
+    const tripVal = Number(Object.keys(groups).find(k => groups[k].length === 3));
+    const pairVal = Number(Object.keys(groups).find(k => groups[k].length === 2));
+    return { rank: HAND_RANKS.FULL_HOUSE, name: 'Full House', values: [tripVal, pairVal] };
+  }
+  if (isFlush) return { rank: HAND_RANKS.FLUSH, name: 'Flush', values };
+  if (isStraight) return { rank: HAND_RANKS.STRAIGHT, name: 'Straight', values: straightValues(values) };
+  if (groupSizes[0] === 3) {
+    const tripVal = Number(Object.keys(groups).find(k => groups[k].length === 3));
+    const kickers = values.filter(v => v !== tripVal);
+    return { rank: HAND_RANKS.THREE_OF_A_KIND, name: 'Three of a Kind', values: [tripVal, ...kickers] };
+  }
+  if (groupSizes[0] === 2 && groupSizes[1] === 2) {
+    const pairVals = Object.keys(groups).filter(k => groups[k].length === 2).map(Number).sort((a, b) => b - a);
+    const kicker = values.find(v => !pairVals.includes(v));
+    return { rank: HAND_RANKS.TWO_PAIR, name: 'Two Pair', values: [...pairVals, kicker] };
+  }
+  if (groupSizes[0] === 2) {
+    const pairVal = Number(Object.keys(groups).find(k => groups[k].length === 2));
+    const kickers = values.filter(v => v !== pairVal);
+    return { rank: HAND_RANKS.PAIR, name: 'Pair', values: [pairVal, ...kickers] };
+  }
+  return { rank: HAND_RANKS.HIGH_CARD, name: 'High Card', values };
+}
+
+function checkStraight(sv) {
+  for (let i = 0; i < sv.length - 1; i++) {
+    if (sv[i] - sv[i + 1] !== 1) {
+      if (i === 0 && sv[0] === 14) {
+        const lv = [sv[1], sv[2], sv[3], sv[4]];
+        if (lv[0] === 5 && lv[1] === 4 && lv[2] === 3 && lv[3] === 2) return true;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+function straightValues(sv) {
+  if (sv[0] === 14 && sv[1] === 5) return [5, 4, 3, 2, 1];
+  return sv;
+}
+
+function groupByValue(cards) {
+  const g = {};
+  for (const c of cards) { if (!g[c.value]) g[c.value] = []; g[c.value].push(c); }
+  return g;
+}
+
+function compareEvaluations(a, b) {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  for (let i = 0; i < Math.min(a.values.length, b.values.length); i++) {
+    if (a.values[i] !== b.values[i]) return a.values[i] - b.values[i];
+  }
+  return 0;
+}
+
+function getCombinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length === 0) return [];
+  const [first, ...rest] = arr;
+  return [...getCombinations(rest, k - 1).map(c => [first, ...c]), ...getCombinations(rest, k)];
+}
+
+function analyzeDraws(holeCards, communityCards) {
+  const allCards = [...holeCards, ...communityCards];
+  const draws = [];
+  const suitCounts = {};
+  for (const card of allCards) suitCounts[card.suit] = (suitCounts[card.suit] || 0) + 1;
+  for (const [suit, count] of Object.entries(suitCounts)) {
+    if (count === 4 && holeCards.filter(c => c.suit === suit).length >= 1) draws.push('flush draw');
+  }
+  const uniqueValues = [...new Set(allCards.map(c => c.value))].sort((a, b) => a - b);
+  if (uniqueValues.includes(14)) uniqueValues.unshift(1);
+  for (let i = 0; i <= uniqueValues.length - 4; i++) {
+    const w = uniqueValues.slice(i, i + 4);
+    if (w[3] - w[0] === 3 && w.every((v, j) => j === 0 || v === w[j - 1] + 1)) {
+      const hv = holeCards.map(c => c.value); if (hv.includes(14)) hv.push(1);
+      if (w.some(v => hv.includes(v))) {
+        if (uniqueValues.length < 5 || !checkStraightInValues(uniqueValues)) draws.push('straight draw');
+        break;
+      }
+    }
+  }
+  for (let i = 0; i <= uniqueValues.length - 4; i++) {
+    const w = uniqueValues.slice(i, i + 4);
+    if (w[3] - w[0] === 4) {
+      const gaps = [];
+      for (let v = w[0]; v <= w[3]; v++) { if (!uniqueValues.includes(v)) gaps.push(v); }
+      if (gaps.length === 1) {
+        const hv = holeCards.map(c => c.value);
+        if (w.some(v => hv.includes(v)) && !draws.includes('straight draw')) { draws.push('gutshot'); break; }
+      }
+    }
+  }
+  if (communityCards.length >= 3) {
+    const boardMax = Math.max(...communityCards.map(c => c.value));
+    const overcards = holeCards.filter(c => c.value > boardMax);
+    if (overcards.length === 2) draws.push('two overcards');
+    else if (overcards.length === 1) draws.push('one overcard');
+  }
+  return draws;
+}
+
+function checkStraightInValues(sv) {
+  for (let i = 0; i <= sv.length - 5; i++) {
+    let ok = true;
+    for (let j = 0; j < 4; j++) { if (sv[i+j+1] - sv[i+j] !== 1) { ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
+}
+
+function categorizeHandStrength(holeCards, communityCards) {
+  if (communityCards.length === 0) return 'preflop';
+  const allCards = [...holeCards, ...communityCards];
+  const hand = evaluateHand(allCards);
+  const holeValues = holeCards.map(c => c.value);
+  const boardValues = communityCards.map(c => c.value);
+  if (hand.rank >= HAND_RANKS.STRAIGHT_FLUSH) return 'nuts';
+  if (hand.rank === HAND_RANKS.FOUR_OF_A_KIND) return 'nuts';
+  if (hand.rank === HAND_RANKS.FULL_HOUSE) return 'very strong';
+  if (hand.rank === HAND_RANKS.FLUSH) return 'strong';
+  if (hand.rank === HAND_RANKS.STRAIGHT) return 'strong';
+  if (hand.rank === HAND_RANKS.THREE_OF_A_KIND) {
+    if (holeCards[0].rank === holeCards[1].rank) return 'strong';
+    return 'medium-strong';
+  }
+  if (hand.rank === HAND_RANKS.TWO_PAIR) {
+    const holePairs = holeValues.filter(v => boardValues.includes(v));
+    if (holePairs.length >= 2) return 'medium-strong';
+    return 'medium';
+  }
+  if (hand.rank === HAND_RANKS.PAIR) {
+    if (holeCards[0].rank === holeCards[1].rank) {
+      if (holeCards[0].value > Math.max(...boardValues)) return 'medium-strong';
+      return 'medium';
+    }
+    const pairedValue = holeValues.find(v => boardValues.includes(v));
+    const boardSorted = [...boardValues].sort((a, b) => b - a);
+    if (pairedValue === boardSorted[0]) return 'medium';
+    if (pairedValue === boardSorted[1]) return 'weak';
+    return 'weak';
+  }
+  const draws = analyzeDraws(holeCards, communityCards);
+  if (draws.includes('flush draw') || draws.includes('straight draw')) return 'draw';
+  if (draws.includes('gutshot')) return 'weak-draw';
+  return 'weak';
+}
+
+// ============================================================
+// SCENARIO GENERATION
+// ============================================================
+
+const POSITIONS = ['UTG', 'UTG+1', 'MP', 'CO', 'BTN', 'SB', 'BB'];
+const STREETS = ['preflop', 'flop', 'turn', 'river'];
+
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateScenario() {
+  const deck = shuffleDeck(createDeck());
+  const holeCards = [deck.pop(), deck.pop()];
+  const position = pickRandom(POSITIONS);
+  const streetWeights = [0.45, 0.30, 0.15, 0.10];
+  const roll = Math.random();
+  let streetIdx = 0, cum = 0;
+  for (let i = 0; i < streetWeights.length; i++) { cum += streetWeights[i]; if (roll < cum) { streetIdx = i; break; } }
+  const street = STREETS[streetIdx];
+  const communityCards = [];
+  const deal = (n) => { for (let i = 0; i < n; i++) { deck.pop(); communityCards.push(deck.pop()); } };
+  if (streetIdx >= 1) deal(3);
+  if (streetIdx >= 2) deal(1);
+  if (streetIdx >= 3) deal(1);
+  const effectiveStack = pickRandom([20, 30, 40, 50, 75, 100, 150, 200]);
+  const tablePlayers = pickRandom([6, 6, 6, 9, 9]);
+  let potSize;
+  if (street === 'preflop') potSize = 1.5;
+  else { const m = { flop: [5,7,10], turn: [10,15,20,25], river: [15,25,35,50] }; potSize = pickRandom(m[street]); }
+  let villainAction;
+  if (street === 'preflop') {
+    villainAction = pickRandom(filterPreflopActions(position));
+  } else {
+    const postActions = [
+      { description: 'checks to you', action: 'check', betSize: 0 },
+      { description: 'bets 1/3 pot', action: 'bet', betFraction: 0.33 },
+      { description: 'bets 1/2 pot', action: 'bet', betFraction: 0.5 },
+      { description: 'bets 2/3 pot', action: 'bet', betFraction: 0.67 },
+      { description: 'bets pot', action: 'bet', betFraction: 1.0 },
+      { description: 'jams all-in', action: 'allin' },
+    ];
+    villainAction = {...pickRandom(postActions)};
+    if (villainAction.betFraction) villainAction.betSize = Math.round(potSize * villainAction.betFraction * 10) / 10;
+    if (villainAction.action === 'allin') villainAction.betSize = effectiveStack;
+  }
+  const villainsInHand = street === 'preflop' ? pickRandom([1,1,2,2,3]) : pickRandom([1,1,1,2]);
+  const available = POSITIONS.filter(p => p !== position).slice(0, tablePlayers - 1);
+  const shuffled = [...available].sort(() => Math.random() - 0.5);
+  const villainPositions = shuffled.slice(0, villainsInHand);
+  return {
+    holeCards, communityCards, position, street, effectiveStack,
+    potSize, villainAction, villainsInHand, villainPositions, tablePlayers,
+    handClassification: classifyHoleCards(holeCards),
+  };
+}
+
+function filterPreflopActions(position) {
+  if (position === 'UTG' || position === 'UTG+1') return [{ description: 'folds to you', action: 'open', foldsToYou: true }];
+  if (position === 'BB') return [
+    { description: 'raises to 2.5bb', action: 'facing_raise', raiseSize: 2.5, raisedFrom: 'CO or BTN' },
+    { description: 'raises to 3bb', action: 'facing_raise', raiseSize: 3, raisedFrom: 'EP or MP' },
+    { description: 'limps (one or more limpers)', action: 'facing_limp', limpCount: pickRandom([1,2,3]) },
+    { description: 'folds to you (SB completes)', action: 'check_option', foldsToYou: true },
+  ];
+  if (position === 'SB') return [
+    { description: 'folds to you', action: 'open', foldsToYou: true },
+    { description: 'raises to 2.5bb', action: 'facing_raise', raiseSize: 2.5 },
+  ];
+  return [
+    { description: 'folds to you', action: 'open', foldsToYou: true },
+    { description: 'raises to 2.5bb', action: 'facing_raise', raiseSize: 2.5 },
+    { description: 'raises to 3bb', action: 'facing_raise', raiseSize: 3 },
+    { description: 'raises to 2.5bb (one caller)', action: 'facing_raise_caller', raiseSize: 2.5 },
+    { description: 'limps', action: 'facing_limp', limpCount: 1 },
+  ];
+}
+
+// ============================================================
+// GTO ENGINE
+// ============================================================
+
+const OPEN_RAISE_RANGES = {
+  UTG: new Set(['AA','KK','QQ','JJ','TT','99','88','77','AKs','AQs','AJs','ATs','A5s','A4s','KQs','KJs','KTs','QJs','QTs','JTs','T9s','98s','AKo','AQo','AJo','KQo']),
+  'UTG+1': new Set(['AA','KK','QQ','JJ','TT','99','88','77','66','AKs','AQs','AJs','ATs','A9s','A5s','A4s','A3s','KQs','KJs','KTs','K9s','QJs','QTs','Q9s','JTs','J9s','T9s','T8s','98s','87s','AKo','AQo','AJo','ATo','KQo','KJo']),
+  MP: new Set(['AA','KK','QQ','JJ','TT','99','88','77','66','55','AKs','AQs','AJs','ATs','A9s','A8s','A5s','A4s','A3s','A2s','KQs','KJs','KTs','K9s','QJs','QTs','Q9s','JTs','J9s','T9s','T8s','98s','87s','76s','AKo','AQo','AJo','ATo','KQo','KJo','KTo','QJo']),
+  CO: new Set(['AA','KK','QQ','JJ','TT','99','88','77','66','55','44','33','22','AKs','AQs','AJs','ATs','A9s','A8s','A7s','A6s','A5s','A4s','A3s','A2s','KQs','KJs','KTs','K9s','K8s','K7s','QJs','QTs','Q9s','Q8s','JTs','J9s','J8s','T9s','T8s','T7s','98s','97s','87s','86s','76s','75s','65s','54s','AKo','AQo','AJo','ATo','A9o','KQo','KJo','KTo','QJo','QTo','JTo']),
+  BTN: new Set(['AA','KK','QQ','JJ','TT','99','88','77','66','55','44','33','22','AKs','AQs','AJs','ATs','A9s','A8s','A7s','A6s','A5s','A4s','A3s','A2s','KQs','KJs','KTs','K9s','K8s','K7s','K6s','K5s','K4s','QJs','QTs','Q9s','Q8s','Q7s','Q6s','JTs','J9s','J8s','J7s','T9s','T8s','T7s','98s','97s','96s','87s','86s','76s','75s','65s','64s','54s','53s','43s','AKo','AQo','AJo','ATo','A9o','A8o','A7o','A6o','A5o','A4o','KQo','KJo','KTo','K9o','QJo','QTo','Q9o','JTo','J9o','T9o','T8o','98o','87o']),
+  SB: new Set(['AA','KK','QQ','JJ','TT','99','88','77','66','55','44','33','22','AKs','AQs','AJs','ATs','A9s','A8s','A7s','A6s','A5s','A4s','A3s','A2s','KQs','KJs','KTs','K9s','K8s','K7s','K6s','K5s','QJs','QTs','Q9s','Q8s','Q7s','JTs','J9s','J8s','J7s','T9s','T8s','T7s','98s','97s','87s','86s','76s','75s','65s','64s','54s','53s','43s','AKo','AQo','AJo','ATo','A9o','A8o','A7o','A5o','A4o','KQo','KJo','KTo','K9o','QJo','QTo','JTo','J9o','T9o','98o']),
+};
+const THREE_BET_VALUE = new Set(['AA','KK','QQ','JJ','AKs','AKo','AQs']);
+const THREE_BET_BLUFF = new Set(['A5s','A4s','A3s','A2s','K5s','76s','65s','54s']);
+const CALL_3BET = new Set(['TT','99','88','77','AQs','AJs','ATs','KQs','KJs','QJs','JTs','T9s','98s','AQo']);
+
+function getGTODecision(scenario) {
+  if (scenario.street === 'preflop') return getPreflopDecision(scenario);
+  return getPostflopDecision(scenario);
+}
+
+function getPreflopDecision(scenario) {
+  const hand = scenario.handClassification, position = scenario.position, action = scenario.villainAction;
+  if (action.action === 'open' || action.foldsToYou) return getPreflopOpenDecision(hand, position, scenario);
+  if (action.action === 'facing_raise') return getFacingRaiseDecision(hand, position, scenario);
+  if (action.action === 'facing_raise_caller') return getFacingRaiseCallerDecision(hand, position, scenario);
+  if (action.action === 'facing_limp') return getFacingLimpDecision(hand, position, scenario);
+  if (action.action === 'check_option') return { action: 'check', reasoning: `In the BB with no raise, we always take the free flop. No need to raise — we get to see the flop for free with ${hand}.` };
+  return { action: 'fold', reasoning: 'Default fold in unrecognized situation.' };
+}
+
+function getPreflopOpenDecision(hand, position, scenario) {
+  const range = OPEN_RAISE_RANGES[position]; const reasons = [];
+  if (!range) return { action: 'fold', reasoning: `Unknown position ${position}.` };
+  if (range.has(hand)) {
+    const isPremium = ['AA','KK','QQ','JJ','AKs','AKo'].includes(hand);
+    const isStrong = ['TT','99','AQs','AQo','AJs','KQs'].includes(hand);
+    reasons.push(`${hand} is in the ${position} opening range.`);
+    if (isPremium) reasons.push('This is a premium hand — always raise for value from any position.');
+    else if (isStrong) reasons.push(`This is a strong hand with good playability from ${position}.`);
+    else if (position === 'BTN' || position === 'CO') reasons.push(`From ${position}, we can open wider because we have positional advantage postflop.`);
+    else if (position === 'SB') reasons.push("From the SB we open a wide range since only BB is left to act, but we'll be out of position postflop.");
+    const raiseSize = position === 'SB' ? '3bb' : '2.5bb';
+    reasons.push(`Standard open raise size from ${position}: ${raiseSize}.`);
+    return { action: 'raise', size: raiseSize, reasoning: reasons.join(' '), confidence: isPremium ? 'very high' : isStrong ? 'high' : 'medium' };
+  }
+  reasons.push(`${hand} is not in the standard ${position} opening range.`);
+  if (position === 'UTG' || position === 'UTG+1') reasons.push('Early position requires a tight range because there are many players left to act who could wake up with a strong hand.');
+  else if (position === 'MP') reasons.push('Middle position still requires a relatively tight range.');
+  const expanded = OPEN_RAISE_RANGES['BTN'];
+  if (expanded && expanded.has(hand)) reasons.push(`This hand would be playable from a later position like BTN or CO, but it's too weak to open from ${position}.`);
+  return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function getFacingRaiseDecision(hand, position, scenario) {
+  const reasons = [];
+  if (THREE_BET_VALUE.has(hand)) {
+    reasons.push(`${hand} is a premium hand — we 3-bet for value.`);
+    reasons.push("Against an open raise, we want to build the pot with our strongest hands.");
+    reasons.push("3-betting also helps define villain's range and gives us the initiative.");
+    return { action: 'raise', size: `${Math.round(scenario.villainAction.raiseSize * 3 * 10) / 10}bb`, reasoning: reasons.join(' '), confidence: 'very high' };
+  }
+  if (THREE_BET_BLUFF.has(hand) && ['BTN','SB','BB'].includes(position)) {
+    reasons.push(`${hand} works as a 3-bet bluff candidate.`);
+    if (hand.startsWith('A')) reasons.push("Suited aces block villain's premium hands (AA, AK) and have good equity when called.");
+    else reasons.push("This suited connector has good playability if called and blocks some of villain's continuing range.");
+    reasons.push("We balance our 3-bet range by including bluffs alongside our value hands.");
+    return { action: 'raise', size: `${Math.round(scenario.villainAction.raiseSize * 3 * 10) / 10}bb`, reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  if (CALL_3BET.has(hand)) {
+    reasons.push(`${hand} is strong enough to call the raise but not strong enough to 3-bet for value.`);
+    reasons.push("We have good implied odds and playability postflop.");
+    if (position === 'BTN' || position === 'CO') reasons.push("Having position postflop makes calling more profitable.");
+    return { action: 'call', reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  if (isPocketPair(scenario.holeCards) && highCardValue(scenario.holeCards) <= 8) {
+    if (scenario.effectiveStack >= 40) {
+      reasons.push(`Small pocket pairs can call to set mine when stacks are deep enough (${scenario.effectiveStack}bb).`);
+      reasons.push(`We need roughly 15:1 implied odds. With ${scenario.effectiveStack}bb effective, we can potentially win enough when we hit a set.`);
+      return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' };
+    }
+    reasons.push(`${hand} doesn't have enough implied odds with only ${scenario.effectiveStack}bb effective to set mine.`);
+    return { action: 'fold', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  if (isSuited(scenario.holeCards) && ['BTN','CO'].includes(position)) {
+    const gap = Math.abs(scenario.holeCards[0].value - scenario.holeCards[1].value);
+    if (gap <= 2 && highCardValue(scenario.holeCards) >= 7 && scenario.effectiveStack >= 50) {
+      reasons.push("Suited connectors/gappers in position can call with deep stacks for implied odds.");
+      return { action: 'call', reasoning: reasons.join(' '), confidence: 'low' };
+    }
+  }
+  reasons.push(`${hand} is not strong enough to continue against a raise from ${position}.`);
+  reasons.push("Folding weak hands to raises is fundamental to GTO play — we save chips for better spots.");
+  return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function getFacingRaiseCallerDecision(hand, position, scenario) {
+  const reasons = [];
+  if (THREE_BET_VALUE.has(hand)) {
+    reasons.push(`With a raise and a call in front, we can still 3-bet ${hand} for value.`);
+    reasons.push("Our range should be tighter here — we squeeze for value and to isolate.");
+    return { action: 'raise', size: `${Math.round(scenario.villainAction.raiseSize * 3.5 * 10) / 10}bb`, reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  if (CALL_3BET.has(hand) || (isPocketPair(scenario.holeCards) && scenario.effectiveStack >= 50)) {
+    reasons.push(`${hand} can call in a multiway pot with good implied odds.`);
+    return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  reasons.push(`${hand} doesn't play well enough in a multiway pot to continue.`);
+  return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function getFacingLimpDecision(hand, position, scenario) {
+  const reasons = [];
+  const range = OPEN_RAISE_RANGES[position] || OPEN_RAISE_RANGES['CO'];
+  if (range.has(hand)) {
+    reasons.push(`${hand} is in our opening range — we raise over the limper(s) to isolate and build the pot.`);
+    reasons.push("Limping behind is almost never correct from a GTO perspective. We raise to punish wide limping ranges.");
+    return { action: 'raise', size: `${3 + scenario.villainAction.limpCount}bb`, reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  if (position === 'BB') {
+    reasons.push("In the BB facing limps, we can check with a wide range.");
+    return { action: 'check', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  reasons.push(`${hand} is not strong enough to raise over limpers from ${position}.`);
+  return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function getPostflopDecision(scenario) {
+  const { holeCards, communityCards, villainAction, potSize, effectiveStack } = scenario;
+  const strength = categorizeHandStrength(holeCards, communityCards);
+  const draws = analyzeDraws(holeCards, communityCards);
+  const hand = evaluateHand([...holeCards, ...communityCards]);
+  const reasons = [];
+  const spr = effectiveStack / potSize;
+  reasons.push(`Hand: ${hand.name}.`);
+  if (draws.length > 0) reasons.push(`Draws: ${draws.join(', ')}.`);
+  reasons.push(`Hand strength category: ${strength}.`);
+  reasons.push(`SPR (stack-to-pot ratio): ${spr.toFixed(1)}.`);
+  if (villainAction.action === 'bet' || villainAction.action === 'allin')
+    return getFacingBetDecision(scenario, strength, draws, hand, reasons, spr);
+  if (villainAction.action === 'check')
+    return getCheckToUsDecision(scenario, strength, draws, hand, reasons, spr);
+  return { action: 'check', reasoning: 'Default check in unrecognized postflop situation.' };
+}
+
+function getFacingBetDecision(scenario, strength, draws, hand, reasons, spr) {
+  const { villainAction, potSize } = scenario;
+  const betSize = villainAction.betSize;
+  const totalPot = potSize + betSize;
+  const potOdds = betSize / (totalPot + betSize);
+  reasons.push(`Pot odds: ${(potOdds * 100).toFixed(0)}% — we need at least this much equity to call.`);
+  if (strength === 'nuts' || strength === 'very strong') {
+    if (villainAction.action === 'allin') { reasons.push(`With ${hand.name}, we have an extremely strong hand. Snap call.`); return { action: 'call', reasoning: reasons.join(' '), confidence: 'very high' }; }
+    reasons.push(`With ${hand.name}, we want to raise for value. We can extract more chips from villain's continuing range.`);
+    return { action: 'raise', size: `${Math.round(betSize * 2.5)}bb`, reasoning: reasons.join(' '), confidence: 'very high' };
+  }
+  if (strength === 'strong') {
+    if (villainAction.action === 'allin') {
+      if (spr <= 3) { reasons.push('With a low SPR and a strong hand, we can commit to the pot. Call.'); return { action: 'call', reasoning: reasons.join(' '), confidence: 'high' }; }
+      reasons.push("Strong hand but deep stacks — this is a closer decision. Generally a call given our hand strength.");
+      return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' };
+    }
+    reasons.push("Strong hand. We should raise for value — villain can call with worse.");
+    return { action: 'raise', size: `${Math.round(betSize * 2.5)}bb`, reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  if (strength === 'medium-strong') {
+    if (villainAction.action === 'allin') {
+      reasons.push("Facing all-in with a medium-strong hand is marginal. Depends on reads, but GTO leans toward a call with top pair+ type hands.");
+      if (spr <= 2) return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' };
+      return { action: 'fold', reasoning: reasons.join(' ') + ' With a high SPR, folding is more prudent.', confidence: 'medium' };
+    }
+    reasons.push("Medium-strong hand. Calling is standard — we have enough equity to continue.");
+    return { action: 'call', reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  if (strength === 'medium') {
+    if (villainAction.action === 'allin') { reasons.push("Medium hand facing all-in — fold. We're often behind villain's all-in range."); return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' }; }
+    if (villainAction.betFraction <= 0.5) { reasons.push("Facing a small bet with a medium-strength hand, we can call. Pot odds are favorable."); return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' }; }
+    reasons.push("Medium hand facing a larger bet — calling can be fine but be cautious on later streets.");
+    return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  if (strength === 'draw') {
+    const eq = estimateDrawEquity(draws, scenario.street);
+    reasons.push(`Estimated draw equity: ~${(eq * 100).toFixed(0)}%.`);
+    if (villainAction.action === 'allin') {
+      if (eq >= potOdds) { reasons.push("We have enough equity to call the all-in with our draw."); return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' }; }
+      reasons.push("Not enough direct equity to call the all-in."); return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+    }
+    if (eq >= potOdds) {
+      if (eq >= 0.35 && spr >= 3) { reasons.push("With strong draw equity and fold equity, we can semi-bluff raise."); return { action: 'raise', size: `${Math.round(betSize * 2.5)}bb`, reasoning: reasons.join(' '), confidence: 'medium' }; }
+      reasons.push("We have enough equity to call and continue drawing."); return { action: 'call', reasoning: reasons.join(' '), confidence: 'high' };
+    }
+    if (spr >= 5 && eq >= 0.2) { reasons.push("Even though direct odds aren't there, implied odds make calling profitable with deep stacks."); return { action: 'call', reasoning: reasons.join(' '), confidence: 'medium' }; }
+    reasons.push("Not enough direct or implied odds to continue with this draw."); return { action: 'fold', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  if (strength === 'weak-draw') {
+    if (villainAction.betFraction <= 0.33 && spr >= 5) { reasons.push("With a gutshot and a small bet, we can peel one card with good implied odds."); return { action: 'call', reasoning: reasons.join(' '), confidence: 'low' }; }
+    reasons.push("Gutshot draws don't have enough equity to continue facing this bet."); return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+  }
+  reasons.push("Weak hand with no significant draws — fold and wait for a better spot.");
+  return { action: 'fold', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function getCheckToUsDecision(scenario, strength, draws, hand, reasons, spr) {
+  if (strength === 'nuts' || strength === 'very strong') {
+    const bs = Math.round(scenario.potSize * 0.67);
+    reasons.push("Strong hand when checked to — we bet for value. Villain can have many hands that will call.");
+    reasons.push("Betting ~2/3 pot is a standard sizing for value.");
+    return { action: 'raise', size: `${bs}bb`, reasoning: reasons.join(' '), confidence: 'very high', isBet: true };
+  }
+  if (strength === 'strong' || strength === 'medium-strong') {
+    const bs = Math.round(scenario.potSize * 0.5);
+    reasons.push("Good hand when checked to — bet for value and protection against draws.");
+    reasons.push("We don't want to give free cards that could beat us.");
+    return { action: 'raise', size: `${bs}bb`, reasoning: reasons.join(' '), confidence: 'high', isBet: true };
+  }
+  if (strength === 'medium') {
+    if (scenario.street === 'river') { reasons.push("Medium hand on the river — checking is fine for pot control. Betting thin could get raised."); return { action: 'check', reasoning: reasons.join(' '), confidence: 'medium' }; }
+    reasons.push("Medium hand — we can bet for protection and thin value, but checking to control the pot is also fine.");
+    if (scenario.villainsInHand === 1) { const bs = Math.round(scenario.potSize * 0.33); return { action: 'raise', size: `${bs}bb`, reasoning: reasons.join(' ') + ' In heads-up pots, a small bet is fine.', confidence: 'medium', isBet: true }; }
+    return { action: 'check', reasoning: reasons.join(' ') + ' In multiway pots, check to control the pot.', confidence: 'medium' };
+  }
+  if (strength === 'draw') {
+    const eq = estimateDrawEquity(draws, scenario.street);
+    if (eq >= 0.3) { const bs = Math.round(scenario.potSize * 0.67); reasons.push("Strong draw — we can semi-bluff bet. We have equity if called, and we can win the pot now if villain folds."); return { action: 'raise', size: `${bs}bb`, reasoning: reasons.join(' '), confidence: 'medium', isBet: true }; }
+    reasons.push("Drawing hand — checking is fine to see the next card for free.");
+    return { action: 'check', reasoning: reasons.join(' '), confidence: 'medium' };
+  }
+  if (scenario.villainsInHand === 1 && Math.random() < 0.33 && scenario.street !== 'river') {
+    const bs = Math.round(scenario.potSize * 0.33);
+    reasons.push("Weak hand, but in a heads-up pot we can bluff some percentage of the time for balance.");
+    reasons.push("GTO strategy includes bluffs in our betting range to stay unexploitable.");
+    return { action: 'raise', size: `${bs}bb`, reasoning: reasons.join(' '), confidence: 'low', isBet: true };
+  }
+  reasons.push("Weak hand — check and give up. No reason to put more chips in the pot.");
+  return { action: 'check', reasoning: reasons.join(' '), confidence: 'high' };
+}
+
+function estimateDrawEquity(draws, street) {
+  let eq = 0;
+  const ctc = street === 'flop' ? 2 : street === 'turn' ? 1 : 0;
+  if (draws.includes('flush draw')) eq += ctc === 2 ? 0.35 : 0.19;
+  if (draws.includes('straight draw')) eq += ctc === 2 ? 0.31 : 0.17;
+  if (draws.includes('gutshot')) eq += ctc === 2 ? 0.17 : 0.09;
+  if (draws.includes('two overcards')) eq += ctc === 2 ? 0.24 : 0.13;
+  if (draws.includes('one overcard')) eq += ctc === 2 ? 0.12 : 0.06;
+  return Math.min(eq, 0.60);
+}
+
+// ============================================================
+// CRITIQUE SYSTEM
+// ============================================================
+
+function normalizeAction(action) {
+  const a = action.toLowerCase().trim();
+  if (a.startsWith('raise') || a.startsWith('bet') || a === 'r') return 'raise';
+  if (a.startsWith('call') || a === 'c') return 'call';
+  if (a.startsWith('fold') || a === 'f') return 'fold';
+  if (a.startsWith('check') || a === 'x') return 'check';
+  if (a.startsWith('all') || a.startsWith('jam') || a.startsWith('shove') || a === 'ai') return 'all-in';
+  return a;
+}
+
+function formatGTOAction(decision) {
+  if (decision.isBet) return `Bet ${decision.size}`;
+  if (decision.size) return `${decision.action} to ${decision.size}`;
+  return decision.action;
+}
+
+function generateCritique(userAction, gtoAction, userReasoning, gtoDecision, scenario) {
+  const reasoning = userReasoning.toLowerCase();
+  const parts = [];
+  if (userAction === gtoAction) {
+    parts.push('Your action matches the GTO recommendation — nice work!');
+    if (scenario.street === 'preflop') {
+      if (!reasoning.includes('position') && !reasoning.includes('range')) parts.push('Consider mentioning position and hand ranges in your reasoning — these are the core factors in preflop decisions.');
+      if (!reasoning.includes('value') && !reasoning.includes('bluff') && gtoAction === 'raise') parts.push("When raising, think about whether it's for value or as a bluff — this distinction is important for GTO play.");
+    } else {
+      if (!reasoning.includes('equity') && !reasoning.includes('odds') && !reasoning.includes('pot')) parts.push('Consider incorporating pot odds and equity into your postflop analysis.');
+      if (!reasoning.includes('draw') && scenario.street !== 'river') parts.push("Don't forget to consider draws on the board — both yours and your opponent's potential draws.");
+    }
+  } else {
+    parts.push(`The GTO play here is to ${gtoAction}, not ${userAction}.`);
+    if (userAction === 'fold' && (gtoAction === 'call' || gtoAction === 'raise')) {
+      parts.push("You're folding too tight here.");
+      if (reasoning.includes('scared') || reasoning.includes('afraid') || reasoning.includes('risky')) parts.push('Avoid results-oriented thinking. In the long run, making mathematically correct plays will be profitable even when you lose individual hands.');
+      if (reasoning.includes('weak') || reasoning.includes('bad')) parts.push(`This hand is stronger than you think in this spot.`);
+    }
+    if (userAction === 'call' && gtoAction === 'raise') {
+      parts.push("You're being too passive. Raising here is better because:");
+      parts.push(scenario.street === 'preflop' ? 'Calling ("flatting") can be fine, but raising builds the pot with strong hands and denies equity to opponents.' : 'Raising for value extracts more chips when you have a strong hand. It also protects against draws.');
+    }
+    if (userAction === 'call' && gtoAction === 'fold') {
+      parts.push("You're calling too loose here.");
+      if (reasoning.includes('curious') || reasoning.includes('see')) parts.push('"Calling to see" is a costly leak. Every call should be justified by pot odds, equity, or implied odds.');
+      parts.push('A disciplined fold here saves chips for more profitable situations.');
+    }
+    if ((userAction === 'raise' || userAction === 'all-in') && gtoAction === 'fold') {
+      parts.push("You're being too aggressive with a hand that should be folded.");
+      parts.push("Not every hand needs to be played. Folding is an important weapon — it preserves your stack for better spots.");
+    }
+    if (userAction === 'raise' && gtoAction === 'call') {
+      parts.push("Your hand is good enough to continue but raising is too aggressive here.");
+      parts.push("Calling keeps the pot controlled and keeps villain's bluffs in their range.");
+    }
+  }
+  return parts.join(' ');
+}
+
+function getRelevantConcepts(scenario, gtoDecision) {
+  const concepts = [];
+  if (scenario.street === 'preflop') {
+    concepts.push('Position is the most important factor in preflop decisions');
+    concepts.push('Tighter ranges from early position, wider from late position');
+    if (gtoDecision.action === 'raise') concepts.push('Raising > calling in most preflop spots (initiative + fold equity)');
+    if (gtoDecision.action === 'fold') concepts.push('Discipline to fold marginal hands saves chips long-term');
+  } else {
+    concepts.push('Pot odds determine the minimum equity needed to call');
+    if (gtoDecision.reasoning.includes('draw')) concepts.push('Semi-bluffing with draws adds fold equity to your draw equity');
+    if (gtoDecision.reasoning.includes('SPR')) concepts.push('Low SPR = more committed to the pot; High SPR = more room to maneuver');
+    concepts.push('Balance your range between value bets and bluffs');
+  }
+  return concepts;
+}
+
+// ============================================================
+// UI LOGIC
+// ============================================================
+
+let stats = { hands: 0, correct: 0, streak: 0, bestStreak: 0 };
+let currentScenario = null;
+let currentGTO = null;
+let selectedAction = null;
+
+function startGame() {
+  document.getElementById('welcomeScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  dealNewHand();
+}
+
+function dealNewHand() {
+  selectedAction = null;
+  currentScenario = generateScenario();
+  currentGTO = getGTODecision(currentScenario);
+
+  // Reset UI
+  document.getElementById('feedbackPanel').classList.remove('visible');
+  document.getElementById('actionsPanel').classList.remove('hidden');
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('reasoningInput').value = '';
+  document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
+
+  renderScenario(currentScenario);
+}
+
+function renderScenario(s) {
+  document.getElementById('streetLabel').textContent = s.street.toUpperCase();
+  document.getElementById('positionValue').textContent = s.position;
+  document.getElementById('tableValue').textContent = `${s.tablePlayers}-max`;
+  document.getElementById('stackValue').textContent = `${s.effectiveStack}bb`;
+  document.getElementById('potValue').textContent = `${s.potSize}bb`;
+
+  // Hole cards
+  const holeDiv = document.getElementById('holeCards');
+  holeDiv.innerHTML = '';
+  s.holeCards.forEach(c => holeDiv.appendChild(createCardEl(c)));
+
+  // Board
+  const boardSection = document.getElementById('boardSection');
+  const boardDiv = document.getElementById('boardCards');
+  boardDiv.innerHTML = '';
+  if (s.communityCards.length > 0) {
+    boardSection.style.display = '';
+    s.communityCards.forEach(c => boardDiv.appendChild(createCardEl(c)));
+  } else {
+    boardSection.style.display = 'none';
+  }
+
+  // Action description
+  const villainPos = s.villainPositions.join(', ');
+  let desc = `${s.villainsInHand} villain${s.villainsInHand > 1 ? 's' : ''} (${villainPos}) — ${s.villainAction.description}`;
+  document.getElementById('actionDescription').textContent = desc;
+
+  // Pot odds
+  const potOddsSection = document.getElementById('potOddsSection');
+  if (s.villainAction.betSize && s.villainAction.betSize > 0 && s.street !== 'preflop') {
+    potOddsSection.style.display = '';
+    document.getElementById('betToCall').textContent = `${s.villainAction.betSize}bb`;
+    const totalPot = s.potSize + s.villainAction.betSize;
+    const odds = Math.round((s.villainAction.betSize / (totalPot + s.villainAction.betSize)) * 100);
+    document.getElementById('potOddsValue').textContent = `${odds}%`;
+  } else {
+    potOddsSection.style.display = 'none';
+  }
+}
+
+function createCardEl(card) {
+  const el = document.createElement('div');
+  el.className = 'card ' + (card.suit === '♥' || card.suit === '♦' ? 'red' : 'black');
+  el.textContent = (RANK_DISPLAY[card.rank] || card.rank) + card.suit;
+  return el;
+}
+
+function selectAction(btn) {
+  document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedAction = btn.dataset.action;
+  document.getElementById('submitBtn').disabled = false;
+}
+
+function submitAnswer() {
+  if (!selectedAction || !currentScenario || !currentGTO) return;
+
+  const reasoning = document.getElementById('reasoningInput').value.trim();
+  const userNorm = normalizeAction(selectedAction);
+  const gtoNorm = normalizeAction(currentGTO.action);
+  const isCorrect = userNorm === gtoNorm;
+
+  // Update stats
+  stats.hands++;
+  if (isCorrect) {
+    stats.correct++;
+    stats.streak++;
+    if (stats.streak > stats.bestStreak) stats.bestStreak = stats.streak;
+  } else {
+    stats.streak = 0;
+  }
+  updateStats();
+
+  // Hide actions, show feedback
+  document.getElementById('actionsPanel').classList.add('hidden');
+  const fb = document.getElementById('feedbackPanel');
+  fb.classList.add('visible');
+
+  // Result banner
+  const banner = document.getElementById('resultBanner');
+  banner.className = 'result-banner ' + (isCorrect ? 'correct' : 'incorrect');
+  banner.textContent = isCorrect ? 'Correct! Your action matches GTO.' : 'Incorrect — differs from GTO optimal play.';
+
+  // GTO action
+  document.getElementById('gtoActionValue').textContent = formatGTOAction(currentGTO);
+  document.getElementById('yourActionValue').textContent = selectedAction.toUpperCase();
+
+  // Confidence
+  const badge = document.getElementById('confidenceBadge');
+  if (currentGTO.confidence) {
+    badge.textContent = currentGTO.confidence;
+    badge.className = 'confidence-badge ' + currentGTO.confidence.replace(' ', '-');
+  } else {
+    badge.textContent = '—';
+    badge.className = 'confidence-badge';
+  }
+
+  // Reasoning
+  document.getElementById('gtoReasoning').textContent = currentGTO.reasoning;
+
+  // Critique
+  const critique = generateCritique(userNorm, gtoNorm, reasoning, currentGTO, currentScenario);
+  document.getElementById('critiqueFeedback').textContent = critique;
+
+  // Key concepts
+  const conceptsList = document.getElementById('keyConcepts');
+  conceptsList.innerHTML = '';
+  getRelevantConcepts(currentScenario, currentGTO).forEach(c => {
+    const li = document.createElement('li');
+    li.textContent = c;
+    conceptsList.appendChild(li);
+  });
+
+  // Scroll to feedback
+  fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function nextHand() {
+  dealNewHand();
+  document.getElementById('scenarioPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function updateStats() {
+  document.getElementById('statHands').textContent = stats.hands;
+  document.getElementById('statCorrect').textContent = stats.correct;
+  document.getElementById('statAccuracy').textContent = stats.hands > 0 ? Math.round((stats.correct / stats.hands) * 100) + '%' : '0%';
+  document.getElementById('statStreak').textContent = stats.streak;
+}
+
+// Keyboard shortcut: Enter to submit or next
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    const fb = document.getElementById('feedbackPanel');
+    if (fb.classList.contains('visible')) {
+      nextHand();
+    } else if (selectedAction) {
+      submitAnswer();
+    }
+  }
+});
+</script>
+</body>
+</html>
